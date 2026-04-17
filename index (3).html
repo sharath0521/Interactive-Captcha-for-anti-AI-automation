@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Human Verification – CAPTCHA</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{neon:'#00f5d4',dark:'#0a0a0f'},fontFamily:{mono:['JetBrains Mono','monospace']}}}};</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0f;font-family:'JetBrains Mono',monospace;min-height:100vh;color:#fff}
+.glass{background:rgba(18,18,26,.93);border:1px solid rgba(0,245,212,.18);backdrop-filter:blur(16px);border-radius:1.25rem;box-shadow:0 0 40px rgba(0,245,212,.07),0 8px 32px rgba(0,0,0,.6)}
+.neon-text{color:#00f5d4;text-shadow:0 0 12px rgba(0,245,212,.55)}
+.neon-btn{background:transparent;border:1.5px solid #00f5d4;color:#00f5d4;padding:.6rem 1.8rem;border-radius:.5rem;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:.82rem;letter-spacing:.08em;transition:all .22s;text-transform:uppercase}
+.neon-btn:hover{background:rgba(0,245,212,.1);box-shadow:0 0 16px rgba(0,245,212,.35)}
+.neon-btn:disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
+.neon-btn.solid{background:#00f5d4;color:#0a0a0f;font-weight:700}
+.neon-btn.solid:hover{background:#00dfc0;box-shadow:0 0 22px rgba(0,245,212,.55)}
+.progress-track{background:rgba(255,255,255,.06);border-radius:999px;height:4px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#00f5d4,#00b4d8);border-radius:999px;transition:width .5s cubic-bezier(.4,0,.2,1);box-shadow:0 0 8px rgba(0,245,212,.45)}
+.tile{display:flex;align-items:center;justify-content:center;border-radius:.75rem;border:1.5px solid rgba(0,245,212,.15);background:rgba(0,245,212,.04);cursor:pointer;transition:all .2s;user-select:none}
+.tile:hover{border-color:rgba(0,245,212,.5);background:rgba(0,245,212,.1)}
+.tile.correct{border-color:#00f5d4!important;background:rgba(0,245,212,.2)!important;box-shadow:0 0 14px rgba(0,245,212,.5)}
+.tile.wrong{border-color:#ff4d6d!important;background:rgba(255,77,109,.12)!important;box-shadow:0 0 14px rgba(255,77,109,.3)}
+.tile.selected{border-color:#00f5d4;background:rgba(0,245,212,.14);box-shadow:0 0 12px rgba(0,245,212,.35)}
+.custom-slider{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,.1);outline:none;cursor:pointer}
+.custom-slider::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#00f5d4;box-shadow:0 0 10px rgba(0,245,212,.6);cursor:pointer}
+.badge{display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .9rem;border-radius:999px;font-size:.78rem;font-weight:600;letter-spacing:.05em;margin-top:.75rem}
+.badge.success{background:rgba(0,245,212,.1);color:#00f5d4;border:1px solid rgba(0,245,212,.3)}
+.badge.error{background:rgba(255,77,109,.1);color:#ff4d6d;border:1px solid rgba(255,77,109,.3)}
+.success-ring{width:110px;height:110px;border-radius:50%;border:3px solid #00f5d4;display:flex;align-items:center;justify-content:center;box-shadow:0 0 40px rgba(0,245,212,.5),inset 0 0 20px rgba(0,245,212,.1)}
+.color-swatch{width:52px;height:52px;border-radius:.6rem;cursor:pointer;border:2px solid transparent;transition:all .2s;flex-shrink:0}
+.color-swatch:hover{transform:scale(1.1)}
+.math-opt{min-width:64px;padding:.6rem 1rem;border-radius:.6rem;border:1.5px solid rgba(0,245,212,.2);background:rgba(0,245,212,.04);cursor:pointer;font-size:1.1rem;font-weight:700;text-align:center;transition:all .2s;color:#fff}
+.math-opt:hover{border-color:rgba(0,245,212,.5);background:rgba(0,245,212,.1)}
+.math-opt.correct{border-color:#00f5d4;background:rgba(0,245,212,.2);box-shadow:0 0 12px rgba(0,245,212,.4)}
+.math-opt.wrong{border-color:#ff4d6d;background:rgba(255,77,109,.12)}
+.word-letter{width:38px;height:44px;border-radius:.4rem;border:1.5px solid rgba(0,245,212,.2);background:rgba(0,245,212,.05);display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:700;cursor:pointer;transition:all .2s;user-select:none}
+.word-letter:hover{border-color:rgba(0,245,212,.5);background:rgba(0,245,212,.1)}
+.word-letter.used{opacity:.25;pointer-events:none}
+.answer-slot{width:38px;height:44px;border-radius:.4rem;border:1.5px solid rgba(0,245,212,.3);background:rgba(0,245,212,.04);display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:700;cursor:pointer;transition:all .2s}
+.answer-slot.filled{border-color:#00f5d4;background:rgba(0,245,212,.1)}
+.grid-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(0,245,212,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,245,212,.03) 1px,transparent 1px);background-size:40px 40px}
+.scanline-wrap{position:relative;overflow:hidden}
+.scanline-wrap::after{content:'';position:absolute;left:0;right:0;height:3px;background:linear-gradient(transparent,rgba(0,245,212,.12),transparent);animation:scanline 3.5s linear infinite;pointer-events:none}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulseNeon{0%,100%{box-shadow:0 0 10px rgba(0,245,212,.3)}50%{box-shadow:0 0 28px rgba(0,245,212,.7)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+@keyframes scanline{0%{top:-5%}100%{top:105%}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.animate-in{animation:fadeUp .4s cubic-bezier(.4,0,.2,1) both}
+.pulse-neon{animation:pulseNeon 2s ease-in-out infinite}
+.pop-in{animation:pop .5s cubic-bezier(.4,0,.2,1) both}
+.spin{animation:spin 1s linear infinite}
+.shake{animation:shake .35s ease}
+</style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+<div id="root"></div>
+<script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const rand = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const shuffle = arr => [...arr].sort(()=>Math.random()-.5);
+const pickN = (arr,n) => shuffle(arr).slice(0,n);
+
+function ProgressBar({step,total}){
+  return (
+    <div className="w-full mb-5">
+      <div className="flex justify-between items-center mb-2">
+        <span className="text-xs text-gray-500 uppercase tracking-widest">Verification</span>
+        <span className="neon-text text-xs font-bold">{step} / {total}</span>
+      </div>
+      <div className="progress-track"><div className="progress-fill" style={{width:`${(step/total)*100}%`}}/></div>
+      <div className="flex justify-between mt-2 px-1">
+        {Array.from({length:total}).map((_,i)=>(
+          <div key={i} className="w-2 h-2 rounded-full transition-all duration-500"
+            style={{background:i<step?'#00f5d4':'rgba(255,255,255,.1)',boxShadow:i<step?'0 0 6px rgba(0,245,212,.6)':'none'}}/>
+        ))}
+      </div>
+    </div>
+  );
+}
+function Feedback({type,msg}){
+  if(!msg) return null;
+  return <div className={`badge ${type} animate-in`}>{type==='success'?'✓':'✕'} {msg}</div>;
+}
+function Header({num,total,title,hint}){
+  return (
+    <div className="mb-5">
+      <p className="text-gray-500 text-xs uppercase tracking-widest mb-1">Challenge {num} of {total}</p>
+      <h2 className="text-xl font-bold mb-1">{title}</h2>
+      <p className="text-gray-400 text-sm">{hint}</p>
+    </div>
+  );
+}
+
+// C1 – Visual Orientation
+function C1({num,total,onPass}){
+  const make=()=>{const base=rand(0,270);const oddRot=(base+90+rand(1,3)*90)%360;const oddIdx=rand(0,3);return[0,1,2,3].map(i=>({id:i,rotation:i===oddIdx?oddRot:base+rand(-10,10),isOdd:i===oddIdx}));};
+  const[shapes,setShapes]=useState(make);const[sel,setSel]=useState(null);const[fb,setFb]=useState(null);const[locked,setLocked]=useState(false);
+  const go=s=>{if(locked)return;setSel(s.id);setLocked(true);if(s.isOdd){setFb({type:'success',msg:'Correct! Odd direction spotted.'});setTimeout(onPass,900);}else{setFb({type:'error',msg:'Wrong direction. Try again.'});setTimeout(()=>{setShapes(make());setSel(null);setFb(null);setLocked(false);},1200);}};
+  return(<div className="animate-in"><Header num={num} total={total} title="Visual Orientation" hint={<>Select the shape pointing in a <span className="neon-text">different direction</span>.</>}/>
+    <div className="flex gap-4 justify-center flex-wrap">
+      {shapes.map(s=>(<div key={s.id} className={`tile ${sel===s.id?(s.isOdd?'correct':'wrong'):''}`} style={{width:80,height:80}} onClick={()=>go(s)}>
+        <svg width="42" height="42" viewBox="0 0 40 40" style={{transform:`rotate(${s.rotation}deg)`,transition:'transform .3s'}}><polygon points="20,3 37,37 3,37" fill="#00f5d4" opacity=".9"/></svg>
+      </div>))}
+    </div><Feedback type={fb?.type} msg={fb?.msg}/></div>);
+}
+
+// C2 – Pattern Matching
+const SYMS=['★','◆','▲','●','■','✦','⬟','⬡','⊕','⊗'];
+function C2({num,total,onPass}){
+  const make=()=>{const sym=SYMS[rand(0,SYMS.length-1)];const len=rand(5,7);const seq=Array.from({length:len},()=>SYMS[rand(0,SYMS.length-1)]);seq[rand(0,len-1)]=sym;seq[rand(0,len-1)]=sym;seq[rand(0,len-1)]=sym;const opts=shuffle([sym,...pickN(SYMS.filter(s=>s!==sym),3)]);return{seq,correct:sym,opts};};
+  const[data,setData]=useState(make);const[sel,setSel]=useState(null);const[fb,setFb]=useState(null);const[locked,setLocked]=useState(false);
+  const go=opt=>{if(locked)return;setSel(opt);setLocked(true);if(opt===data.correct){setFb({type:'success',msg:'Pattern identified!'});setTimeout(onPass,900);}else{setFb({type:'error',msg:'Incorrect. Regenerating...'});setTimeout(()=>{setData(make());setSel(null);setFb(null);setLocked(false);},1200);}};
+  return(<div className="animate-in"><Header num={num} total={total} title="Pattern Matching" hint={<>Which symbol appears <span className="neon-text">most frequently</span>?</>}/>
+    <div className="flex gap-2 justify-center flex-wrap mb-5">{data.seq.map((s,i)=>(<div key={i} style={{width:48,height:48,borderRadius:'.5rem',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'1.3rem',border:'1.5px solid rgba(0,245,212,.2)',background:'rgba(0,245,212,.05)'}}>{s}</div>))}</div>
+    <div className="flex gap-3 justify-center flex-wrap">{data.opts.map(opt=>(<div key={opt} className={`tile ${sel===opt?(opt===data.correct?'correct':'wrong'):''}`} style={{width:58,height:58,fontSize:'1.5rem'}} onClick={()=>go(opt)}>{opt}</div>))}</div>
+    <Feedback type={fb?.type} msg={fb?.msg}/></div>);
+}
+
+// C3 – Image Matching
+const CATS={Animals:['🐶','🐱','🐭','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐸','🐵'],Vehicles:['🚗','🚕','🚙','🚌','🏎','🚓','🚑','🚒','🚐','🛻','🚜','🚛'],Fruits:['🍎','🍊','🍋','🍇','🍓','🍑','🍒','🥭','🍍','🥝','🍉','🍌'],Sports:['⚽','🏀','🏈','⚾','🎾','🏐','🏉','🎱','🏓','🏸','🥊','🏏']};
+function C3({num,total,onPass}){
+  const make=()=>{const keys=Object.keys(CATS);const target=keys[rand(0,keys.length-1)];const te=pickN(CATS[target],rand(3,4));const dist=keys.filter(k=>k!==target).flatMap(k=>pickN(CATS[k],1));const grid=shuffle([...te.map(e=>({emoji:e,isTarget:true})),...dist.slice(0,9-te.length).map(e=>({emoji:e,isTarget:false}))]);return{target,grid};};
+  const[data,setData]=useState(make);const[sel,setSel]=useState(new Set());const[fb,setFb]=useState(null);const[locked,setLocked]=useState(false);
+  const toggle=i=>{if(locked)return;setSel(prev=>{const n=new Set(prev);n.has(i)?n.delete(i):n.add(i);return n;});};
+  const verify=()=>{if(locked)return;setLocked(true);const cids=new Set(data.grid.map((g,i)=>g.isTarget?i:-1).filter(x=>x>=0));const ok=sel.size===cids.size&&[...sel].every(i=>cids.has(i));if(ok){setFb({type:'success',msg:'All correct!'});setTimeout(onPass,900);}else{setFb({type:'error',msg:'Some wrong. Try again.'});setTimeout(()=>{setData(make());setSel(new Set());setFb(null);setLocked(false);},1400);}};
+  return(<div className="animate-in"><Header num={num} total={total} title="Image Matching" hint={<>Select all <span className="neon-text font-bold">{data.target}</span> from the grid.</>}/>
+    <div className="grid grid-cols-3 gap-3 mb-4">{data.grid.map((item,i)=>(<div key={i} className={`tile ${sel.has(i)?'selected':''}`} style={{aspectRatio:1,fontSize:'2rem'}} onClick={()=>toggle(i)}>{item.emoji}</div>))}</div>
+    <button className="neon-btn solid w-full" onClick={verify} disabled={sel.size===0||locked}>Confirm</button>
+    <Feedback type={fb?.type} msg={fb?.msg}/></div>);
+}
+
+// C4 – Precision Slider
+function C4({num,total,onPass}){
+  const[target]=useState(()=>rand(20,80));const[val,setVal]=useState(50);const[fb,setFb]=useState(null);const[locked,setLocked]=useState(false);
+  const TOL=3;const diff=Math.abs(val-target);const color=diff<=TOL?'#00f5d4':diff<=10?'#f0a500':'#ff4d6d';const acc=Math.max(0,Math.round(100-diff*3));
+  const verify=()=>{if(locked)return;setLocked(true);if(diff<=TOL){setFb({type:'success',msg:`Spot on! Locked at ${val}.`});setTimeout(onPass,900);}else{setFb({type:'error',msg:`Off by ${diff}. Need ±${TOL}.`});setTimeout(()=>{setVal(50);setFb(null);setLocked(false);},1400);}};
+  return(<div className="animate-in"><Header num={num} total={total} title="Precision Slider" hint={<>Set slider to <span className="neon-text font-bold text-lg">{target}</span> <span className="text-gray-500 text-xs">(±{TOL})</span></>}/>
+    <input type="range" min="0" max="100" value={val} onChange={e=>!locked&&setVal(+e.target.value)} className="custom-slider w-full mb-2"/>
+    <div className="flex justify-between text-xs text-gray-600 mb-4"><span>0</span><span>50</span><span>100</span></div>
+    <div className="flex items-center justify-between mb-4 px-2">
+      <div className="text-center"><div className="text-3xl font-bold" style={{color}}>{val}</div><div className="text-xs text-gray-500 mt-1">Current</div></div>
+      <div className="text-center flex-1 px-4"><div className="text-xs text-gray-400 mb-1">Accuracy</div><div className="h-2 rounded-full" style={{background:'rgba(255,255,255,.07)'}}><div className="h-full rounded-full transition-all duration-200" style={{width:`${acc}%`,background:color,boxShadow:`0 0 6px ${color}`}}/></div><div className="text-xs mt-1" style={{color}}>{acc}%</div></div>
+      <div className="text-center"><div className="text-3xl font-bold neon-text">{target}</div><div className="text-xs text-gray-500 mt-1">Target</div></div>
+    </div>
+    <button className="neon-btn solid w-full" onClick={verify} disabled={locked}>Lock In</button>
+    <Feedback type={fb?.type} msg={fb?.msg}/></div>);
+}
+
+// C5 – Memory Recall
+const MEM=['🔴','🟠','🟡','🟢','🔵','🟣','⚫','⚪','🟤','🔶','🔷','🔸'];
+function C5({num,total,onPass}){
+  const make=()=>{const len=rand(4,5);const seq=Array.from({length:len},()=>MEM[rand(0,MEM.length-1)]);const unique=[...new Set(seq)];const extras=shuffle(MEM.filter(m=>!unique.includes(m))).slice(0,4);const pool=shuffle([...unique,...extras]).slice(0,8);return{seq,unique,pool};};
+  const[data]=useState(make);const[phase,setPhase]=useState('show');const[cd,setCd]=useState(4);const[answers,setAnswers]=useState([]);const[fb,setFb]=useState(null);const[locked,setLocked]=useState(false);
+  useEffect(()=>{if(phase!=='show')return;const t=setInterval(()=>setCd(c=>{if(c<=1){clearInterval(t);setPhase('recall');return 0;}return c-1;}),1000);return()=>clearInterval(t);},[phase]);
+  const toggle=item=>{if(locked)return;setAnswers(prev=>prev.includes(item)?prev.filter(a=>a!==item):[...prev,item]);};
+  const verify=()=>{if(locked)return;setLocked(true);const ok=data.unique.every(u=>answers.includes(u))&&answers.length===data.unique.length;if(ok){setFb({type:'success',msg:'Perfect recall!'});setTimeout(onPass,900);}else{setFb({type:'error',msg:'Not quite. Watch again...'});setTimeout(()=>{setAnswers([]);setFb(null);setLocked(false);setCd(4);setPhase('show');},1400);}};
+  return(<div className="animate-in"><Header num={num} total={total} title="Memory Challenge" hint={phase==='show'?<>Memorize — hiding in <span className="neon-text font-bold">{cd}s</span></>:<>Select the <span className="neon-text">{data.unique.length} unique items</span> you saw.</>}/>
+    {phase==='show'&&(<><div className="flex gap-3 justify-center flex-wrap mb-4">{data.seq.map((item,i)=>(<div key={i} className="animate-in" style={{animationDelay:`${i*.07}s`,width:60,height:60,borderRadius:'.6rem',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'1.5rem',background:'rgba(0,245,212,.07)',border:'1.5px solid rgba(0,245,212,.3)'}}>{item}</div>))}</div><div className="progress-track mt-3"><div className="progress-fill" style={{width:`${(cd/4)*100}%`,transition:'width 1s linear'}}/></div></>)}
+    {phase==='recall'&&(<><div className="flex gap-3 justify-center flex-wrap mb-4">{data.pool.map((item,i)=>(<div key={i} className={`tile ${answers.includes(item)?'selected':''}`} style={{width:60,height:60,fontSize:'1.5rem',background:answers.includes(item)?'rgba(0,245,212,.1)':'rgba(255,255,255,.03)'}} onClick={()=>toggle(item)}>{item}</div>))}</div><button className="neon-btn solid w-full" onClick={verify} disabled={answers.length===0||locked}>Submit</button><Feedback type={fb?.type} msg={fb?.msg}/></>)}
+  </div>);
+}
+
+// C6 – Math Equation
+function C6({num,total,onPass}){
+  const make=()=>{const ops=['+','-','×'];const op=ops[rand(0,2)];let a,b,answer;if(op==='+'){a=rand(10,50);b=rand(10,50);answer=a+b;}else if(op==='-'){a=rand(20,80);b=rand(5,a-1);answer=a-b;}else{a=rand(2,12);b=rand(2,12);answer=a*b;}const wrongs=new Set();while(wrongs.size<3){const w=answer+rand(-15,15);if(w!==answer&&w>0)wrongs.add(w);}return{expr:`${a} ${op} ${b}`,answer,opts:shuffle([answer,...wrongs])};};
+  const[data,setData]=useState(make);const[sel,setSel]=useState(null);const[fb,setFb]=useState(null);const[locked,setLocked]=useState(false);
+  const go=opt=>{if(locked)return;setSel(opt);setLocked(true);if(opt===data.answer){setFb({type:'success',msg:'Correct answer!'});setTimeout(onPass,900);}else{setFb({type:'error',msg:`Wrong! Answer was ${data.answer}.`});setTimeout(()=>{setData(make());setSel(null);setFb(null);setLocked(false);},1400);}};
+  return(<div className="animate-in"><Header num={num} total={total} title="Math Equation" hint={<>Solve and pick the <span className="neon-text">correct answer</span>.</>}/>
+    <div className="flex justify-center mb-6"><div className="glass px-8 py-4 text-center"><div className="text-4xl font-bold neon-text tracking-widest">{data.expr} = ?</div></div></div>
+    <div className="grid grid-cols-2 gap-3">{data.opts.map(opt=>(<div key={opt} className={`math-opt ${sel===opt?(opt===data.answer?'correct':'wrong'):''}`} onClick={()=>go(opt)}>{opt}</div>))}</div>
+    <Feedback type={fb?.type} msg={fb?.msg}/></div>);
+}
+
+// C7 – Word Scramble
+const WORDS=['REACT','HUMAN','BRAIN','PIXEL','LOGIC','CYBER','NEON','GRID','CODE','FLASH','PRISM','DELTA'];
+function C7({num,total,onPass}){
+  const make=()=>{const word=WORDS[rand(0,WORDS.length-1)];let sc=shuffle(word.split(''));while(sc.join('')===word)sc=shuffle(word.split(''));return{word,sc};};
+  const[data]=useState(make);const[placed,setPlaced]=useState([]);const[used,setUsed]=useState(new Set());const[fb,setFb]=useState(null);const[locked,setLocked]=useState(false);const[shk,setShk]=useState(false);
+  const add=(l,i)=>{if(locked||used.has(i)||placed.length>=data.word.length)return;setPlaced(p=>[...p,{l,i}]);setUsed(u=>new Set([...u,i]));};
+  const back=()=>{if(locked||placed.length===0)return;const last=placed[placed.length-1];setPlaced(p=>p.slice(0,-1));setUsed(u=>{const n=new Set(u);n.delete(last.i);return n;});};
+  const verify=()=>{if(locked||placed.length!==data.word.length)return;setLocked(true);const attempt=placed.map(p=>p.l).join('');if(attempt===data.word){setFb({type:'success',msg:'Word unscrambled!'});setTimeout(onPass,900);}else{setShk(true);setFb({type:'error',msg:`Not right. Word was "${data.word}".`});setTimeout(()=>{setShk(false);setPlaced([]);setUsed(new Set());setFb(null);setLocked(false);},1500);}};
+  return(<div className="animate-in"><Header num={num} total={total} title="Word Scramble" hint={<>Unscramble the letters to form the <span className="neon-text">correct word</span>.</>}/>
+    <div className={`flex gap-2 justify-center mb-5 ${shk?'shake':''}`}>{Array.from({length:data.word.length}).map((_,i)=>(<div key={i} className={`answer-slot ${placed[i]?'filled':''}`} onClick={back}>{placed[i]?.l||''}</div>))}</div>
+    <div className="flex gap-2 justify-center flex-wrap mb-5">{data.sc.map((l,i)=>(<div key={i} className={`word-letter ${used.has(i)?'used':''}`} onClick={()=>add(l,i)}>{l}</div>))}</div>
+    <div className="flex gap-3"><button className="neon-btn flex-1" onClick={back} disabled={placed.length===0||locked}>← Back</button><button className="neon-btn solid flex-1" onClick={verify} disabled={placed.length!==data.word.length||locked}>Check</button></div>
+    <Feedback type={fb?.type} msg={fb?.msg}/></div>);
+}
+
+// C8 – Color Sequence
+const COLORS=[{name:'Red',hex:'#ff4d6d'},{name:'Teal',hex:'#00f5d4'},{name:'Blue',hex:'#4361ee'},{name:'Yellow',hex:'#ffd60a'},{name:'Purple',hex:'#9b5de5'},{name:'Orange',hex:'#f77f00'}];
+function C8({num,total,onPass}){
+  const make=()=>{const len=rand(3,4);const seq=Array.from({length:len},()=>COLORS[rand(0,COLORS.length-1)]);return{seq};};
+  const[data]=useState(make);const[phase,setPhase]=useState('show');const[answer,setAnswer]=useState([]);const[fb,setFb]=useState(null);const[locked,setLocked]=useState(false);const[hl,setHl]=useState(-1);
+  useEffect(()=>{if(phase!=='show')return;let i=0;const show=()=>{if(i>=data.seq.length){setTimeout(()=>setPhase('recall'),600);return;}setHl(i);setTimeout(()=>{setHl(-1);setTimeout(()=>{i++;show();},300);},700);};const t=setTimeout(show,600);return()=>clearTimeout(t);},[phase]);
+  const pickC=c=>{if(locked)return;const next=[...answer,c];setAnswer(next);if(next.length===data.seq.length){setLocked(true);const ok=next.every((col,i)=>col.hex===data.seq[i].hex);if(ok){setFb({type:'success',msg:'Sequence matched!'});setTimeout(onPass,900);}else{setFb({type:'error',msg:'Wrong order. Watch again...'});setTimeout(()=>{setAnswer([]);setFb(null);setLocked(false);setPhase('show');},1500);}}};
+  return(<div className="animate-in"><Header num={num} total={total} title="Color Sequence" hint={phase==='show'?<>Watch the <span className="neon-text">color sequence</span> carefully.</>:<>Tap colors in the <span className="neon-text">same order</span>.</>}/>
+    <div className="flex gap-3 justify-center mb-4">{data.seq.map((c,i)=>(<div key={i} className="color-swatch" style={{background:phase==='show'&&hl===i?c.hex:'rgba(255,255,255,.06)',border:`2px solid ${phase==='show'&&hl===i?c.hex:'rgba(255,255,255,.1)'}`,boxShadow:phase==='show'&&hl===i?`0 0 20px ${c.hex}`:undefined,transition:'all .2s'}}/>))}</div>
+    {phase==='recall'&&(<><div className="flex gap-2 justify-center mb-4">{data.seq.map((_,i)=>(<div key={i} className="w-3 h-3 rounded-full transition-all" style={{background:i<answer.length?answer[i].hex:'rgba(255,255,255,.1)',boxShadow:i<answer.length?`0 0 6px ${answer[i].hex}`:undefined}}/>))}</div>
+    <div className="flex gap-3 justify-center flex-wrap">{COLORS.map(c=>(<div key={c.hex} className="color-swatch" style={{background:c.hex,opacity:locked?.5:1}} onClick={()=>pickC(c)}/>))}</div></>)}
+    <Feedback type={fb?.type} msg={fb?.msg}/></div>);
+}
+
+// C9 – Odd Number Out
+function C9({num,total,onPass}){
+  const make=()=>{const isEven=Math.random()>.5;const base=isEven?'even':'odd';const nums=Array.from({length:5},()=>{let n=rand(1,20);if(base==='even')n=n%2===0?n:n+1;else n=n%2!==0?n:n+1;return n;});const oddIdx=rand(0,4);nums[oddIdx]=base==='even'?rand(1,10)*2-1:rand(1,10)*2;return{nums,oddIdx,base};};
+  const[data,setData]=useState(make);const[sel,setSel]=useState(null);const[fb,setFb]=useState(null);const[locked,setLocked]=useState(false);
+  const go=(n,i)=>{if(locked)return;setSel(i);setLocked(true);if(i===data.oddIdx){setFb({type:'success',msg:'Correct! Odd one out found.'});setTimeout(onPass,900);}else{setFb({type:'error',msg:'Wrong! Try again.'});setTimeout(()=>{setData(make());setSel(null);setFb(null);setLocked(false);},1200);}};
+  return(<div className="animate-in"><Header num={num} total={total} title="Odd One Out" hint={<>All numbers are <span className="neon-text">{data.base}</span> — find the one that <span className="neon-text">doesn't belong</span>.</>}/>
+    <div className="flex gap-3 justify-center flex-wrap mt-2">{data.nums.map((n,i)=>(<div key={i} className={`tile ${sel===i?(i===data.oddIdx?'correct':'wrong'):''}`} style={{width:72,height:72,fontSize:'1.6rem',fontWeight:700}} onClick={()=>go(n,i)}>{n}</div>))}</div>
+    <Feedback type={fb?.type} msg={fb?.msg}/></div>);
+}
+
+// C10 – Grid Tap (tap highlighted cells from memory)
+function C10({num,total,onPass}){
+  const SIZE=4;
+  const make=()=>{const count=rand(3,5);const cells=new Set();while(cells.size<count)cells.add(rand(0,SIZE*SIZE-1));return{cells:[...cells]};};
+  const[data]=useState(make);const[phase,setPhase]=useState('show');const[cd,setCd]=useState(3);const[tapped,setTapped]=useState(new Set());const[fb,setFb]=useState(null);const[locked,setLocked]=useState(false);
+  useEffect(()=>{if(phase!=='show')return;const t=setInterval(()=>setCd(c=>{if(c<=1){clearInterval(t);setPhase('recall');return 0;}return c-1;}),1000);return()=>clearInterval(t);},[phase]);
+  const tap=i=>{if(locked||phase!=='recall')return;setTapped(prev=>{const n=new Set(prev);n.has(i)?n.delete(i):n.add(i);return n;});};
+  const verify=()=>{if(locked)return;setLocked(true);const target=new Set(data.cells);const ok=tapped.size===target.size&&[...tapped].every(i=>target.has(i));if(ok){setFb({type:'success',msg:'Perfect! All cells matched.'});setTimeout(onPass,900);}else{setFb({type:'error',msg:'Wrong cells. Watch again...'});setTimeout(()=>{setTapped(new Set());setFb(null);setLocked(false);setCd(3);setPhase('show');},1500);}};
+  return(<div className="animate-in"><Header num={num} total={total} title="Grid Tap" hint={phase==='show'?<>Memorize the <span className="neon-text">highlighted cells</span> — hiding in {cd}s</>:<>Tap the cells you <span className="neon-text">saw highlighted</span>.</>}/>
+    <div className="grid gap-2 mb-4" style={{gridTemplateColumns:`repeat(${SIZE},1fr)`}}>
+      {Array.from({length:SIZE*SIZE}).map((_,i)=>{
+        const isTarget=data.cells.includes(i);const isTapped=tapped.has(i);
+        const bg=phase==='show'&&isTarget?'rgba(0,245,212,.35)':isTapped?'rgba(0,245,212,.2)':'rgba(255,255,255,.04)';
+        const border=phase==='show'&&isTarget?'1.5px solid #00f5d4':isTapped?'1.5px solid #00f5d4':'1.5px solid rgba(255,255,255,.08)';
+        const glow=phase==='show'&&isTarget?'0 0 12px rgba(0,245,212,.5)':isTapped?'0 0 10px rgba(0,245,212,.4)':undefined;
+        return(<div key={i} style={{height:52,borderRadius:'.5rem',background:bg,border,boxShadow:glow,cursor:phase==='recall'?'pointer':'default',transition:'all .2s'}} onClick={()=>tap(i)}/>);
+      })}
+    </div>
+    {phase==='recall'&&(<><button className="neon-btn solid w-full" onClick={verify} disabled={tapped.size===0||locked}>Confirm</button><Feedback type={fb?.type} msg={fb?.msg}/></>)}
+    {phase==='show'&&(<div className="progress-track mt-2"><div className="progress-fill" style={{width:`${(cd/3)*100}%`,transition:'width 1s linear'}}/></div>)}
+  </div>);
+}
+
+// —— Success Screen —————————————————————————————————————————————————————
+function SuccessScreen({round,onRestart}){
+  const[count,setCount]=useState(3);
+  useEffect(()=>{const t=setInterval(()=>setCount(c=>c>0?c-1:0),1000);return()=>clearInterval(t);},[]);
+  useEffect(()=>{if(count===0)onRestart();},[count]);
+  return(<div className="animate-in flex flex-col items-center text-center py-4">
+    <div className="success-ring pop-in mb-6"><span style={{fontSize:'2.8rem',color:'#00f5d4'}}>✓</span></div>
+    <h2 className="text-2xl font-bold neon-text mb-2">Round {round} Complete!</h2>
+    <p className="text-gray-400 text-sm mb-6">All challenges passed. Starting next round in <span className="neon-text font-bold">{count}s</span>...</p>
+    <button className="neon-btn solid" onClick={onRestart}>Play Next Round →</button>
+  </div>);
+}
+
+// —— Home Page ———————————————————————————————————————————————————————————
+function HomePage({round}){
+  return(<div className="animate-in flex flex-col items-center text-center py-6">
+    <div className="text-6xl mb-4">🏠</div>
+    <h1 className="text-3xl font-bold neon-text mb-2">Welcome Home</h1>
+    <p className="text-gray-400 text-sm mb-1">Completed <span className="neon-text font-bold">{round} rounds</span> of verification.</p>
+    <p className="text-gray-500 text-xs mb-8">You are confirmed human.</p>
+    <div className="flex gap-3 flex-wrap justify-center">{['Dashboard','Profile','Settings'].map(l=>(<button key={l} className="neon-btn">{l}</button>))}</div>
+  </div>);
+}
+
+// —— Main App —————————————————————————————————————————————————————————————
+const ALL_CHALLENGES=[C1,C2,C3,C4,C5,C6,C7,C8,C9,C10];
+const ROUND_SIZE=5;
+
+function buildRound(){return shuffle(ALL_CHALLENGES).slice(0,ROUND_SIZE);}
+
+function App(){
+  const[round,setRound]=useState(1);
+  const[challenges,setChallenges]=useState(()=>buildRound());
+  const[step,setStep]=useState(0);
+  const[totalRounds,setTotalRounds]=useState(0);
+
+  const advance=()=>setStep(s=>s+1);
+
+  const startNextRound=()=>{
+    const newRound=round+1;
+    setRound(newRound);
+    setChallenges(buildRound());
+    setStep(0);
+    setTotalRounds(r=>r+1);
+  };
+
+  useEffect(()=>{
+    if(step===ROUND_SIZE&&totalRounds>=2){
+      const t=setTimeout(()=>setStep(ROUND_SIZE+1),3500);
+      return()=>clearTimeout(t);
+    }
+  },[step,totalRounds]);
+
+  const CurrentChallenge=step<ROUND_SIZE?challenges[step]:null;
+
+  return(
+    <div className="min-h-screen w-full flex items-center justify-center p-4">
+      <div className="grid-bg"/>
+      <div className="relative z-10 w-full max-w-md">
+        <div className="text-center mb-6">
+          <div className="inline-flex items-center gap-2 mb-2">
+            <div className="w-2 h-2 rounded-full pulse-neon" style={{background:'#00f5d4'}}/>
+            <span className="text-xs text-gray-500 uppercase tracking-widest">Anti-AI Verification · Round {round}</span>
+            <div className="w-2 h-2 rounded-full pulse-neon" style={{background:'#00f5d4'}}/>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {step<ROUND_SIZE?'Human Verification':step===ROUND_SIZE?'Round Complete':'Home'}
+          </h1>
+        </div>
+        <div className="glass p-6 scanline-wrap">
+          {step<ROUND_SIZE&&<ProgressBar step={step+1} total={ROUND_SIZE}/>}
+          {step<ROUND_SIZE&&<CurrentChallenge key={`${round}-${step}`} num={step+1} total={ROUND_SIZE} onPass={advance}/>}
+          {step===ROUND_SIZE&&totalRounds<2&&<SuccessScreen round={round} onRestart={startNextRound}/>}
+          {(step===ROUND_SIZE&&totalRounds>=2)||step===ROUND_SIZE+1?<HomePage round={round}/>:null}
+        </div>
+        <p className="text-center text-xs text-gray-700 mt-4">Secured by Interactive CAPTCHA v3.0 · {new Date().getFullYear()}</p>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

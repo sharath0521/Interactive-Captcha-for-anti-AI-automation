@@ -1,0 +1,557 @@
+// ═══════════════════════════════════════════════════════════════════════
+//  CAPTCHA App – React (CDN) + Tailwind + Custom CSS
+// ═══════════════════════════════════════════════════════════════════════
+const { useState, useEffect, useRef, useCallback } = React;
+
+// —— Utilities ——————————————————————————————————————————————————————————
+const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+
+// —— Progress Bar ———————————————————————————————————————————————————————
+function ProgressBar({ step, total }) {
+  return (
+    <div className="w-full mb-6">
+      <div className="flex justify-between items-center mb-2">
+        <span className="text-xs text-gray-500 uppercase tracking-widest">Verification</span>
+        <span className="neon-text text-xs font-bold">{step}/{total}</span>
+      </div>
+      <div className="progress-track">
+        <div className="progress-fill" style={{ width: `${(step / total) * 100}%` }} />
+      </div>
+      <div className="flex justify-between mt-2">
+        {Array.from({ length: total }).map((_, i) => (
+          <div
+            key={i}
+            className="w-2 h-2 rounded-full transition-all duration-500"
+            style={{
+              background: i < step ? '#00f5d4' : 'rgba(255,255,255,0.1)',
+              boxShadow: i < step ? '0 0 6px rgba(0,245,212,0.6)' : 'none',
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// —— Feedback Badge ——————————————————————————————————————————————————————
+function Feedback({ type, msg }) {
+  if (!msg) return null;
+  return (
+    <div className={`badge ${type} mt-3 animate-in`}>
+      {type === 'success' ? '✓' : '✕'} {msg}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  CHALLENGE 1 – Visual Orientation
+// ═══════════════════════════════════════════════════════════════════════
+function Challenge1({ onPass }) {
+  const generateShapes = useCallback(() => {
+    const base = rand(0, 270);
+    const odd = (base + 90 + rand(1, 3) * 90) % 360;
+    const positions = shuffle([0, 1, 2, 3]);
+    const oddIdx = positions[rand(0, 3)];
+    return positions.map((_, i) => ({
+      id: i,
+      rotation: i === oddIdx ? odd : base + rand(-8, 8),
+      isOdd: i === oddIdx,
+    }));
+  }, []);
+
+  const [shapes, setShapes] = useState(generateShapes);
+  const [selected, setSelected] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+  const [locked, setLocked] = useState(false);
+
+  const handleSelect = (shape) => {
+    if (locked) return;
+    setSelected(shape.id);
+    setLocked(true);
+    if (shape.isOdd) {
+      setFeedback({ type: 'success', msg: 'Correct! You spotted the odd one.' });
+      setTimeout(onPass, 1000);
+    } else {
+      setFeedback({ type: 'error', msg: 'Wrong direction. Try again.' });
+      setTimeout(() => {
+        setShapes(generateShapes());
+        setSelected(null);
+        setFeedback(null);
+        setLocked(false);
+      }, 1200);
+    }
+  };
+
+  return (
+    <div className="animate-in">
+      <p className="text-gray-400 text-sm mb-1">Challenge 1 of 5</p>
+      <h2 className="text-xl font-bold mb-1">Visual Orientation</h2>
+      <p className="text-gray-400 text-sm mb-6">Select the shape pointing in a <span className="neon-text">different direction</span>.</p>
+      <div className="flex gap-4 justify-center flex-wrap">
+        {shapes.map((s) => (
+          <div
+            key={s.id}
+            className={`shape-tile ${selected === s.id ? (s.isOdd ? 'correct' : 'wrong') : ''}`}
+            onClick={() => handleSelect(s)}
+          >
+            <svg width="40" height="40" viewBox="0 0 40 40" style={{ transform: `rotate(${s.rotation}deg)`, transition: 'transform 0.3s' }}>
+              <polygon points="20,4 36,36 4,36" fill="#00f5d4" opacity="0.85" />
+            </svg>
+          </div>
+        ))}
+      </div>
+      <Feedback type={feedback?.type} msg={feedback?.msg} />
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  CHALLENGE 2 – Pattern Matching
+// ═══════════════════════════════════════════════════════════════════════
+const SYMBOLS = ['★', '◆', '▲', '●', '■', '✦', '⬟', '⬡'];
+
+function Challenge2({ onPass }) {
+  const generate = useCallback(() => {
+    const sym = SYMBOLS[rand(0, SYMBOLS.length - 1)];
+    const seqLen = rand(4, 5);
+    const sequence = Array.from({ length: seqLen }, () => SYMBOLS[rand(0, SYMBOLS.length - 1)]);
+    sequence[rand(0, seqLen - 1)] = sym;
+    sequence[rand(0, seqLen - 1)] = sym;
+    const correct = sym;
+    const distractors = shuffle(SYMBOLS.filter(s => s !== sym)).slice(0, 3);
+    const options = shuffle([correct, ...distractors]);
+    return { sequence, correct, options };
+  }, []);
+
+  const [data, setData] = useState(generate);
+  const [selected, setSelected] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+  const [locked, setLocked] = useState(false);
+
+  const handleSelect = (opt) => {
+    if (locked) return;
+    setSelected(opt);
+    setLocked(true);
+    if (opt === data.correct) {
+      setFeedback({ type: 'success', msg: 'Pattern identified correctly!' });
+      setTimeout(onPass, 1000);
+    } else {
+      setFeedback({ type: 'error', msg: 'Incorrect. Regenerating...' });
+      setTimeout(() => {
+        setData(generate());
+        setSelected(null);
+        setFeedback(null);
+        setLocked(false);
+      }, 1200);
+    }
+  };
+
+  return (
+    <div className="animate-in">
+      <p className="text-gray-400 text-sm mb-1">Challenge 2 of 5</p>
+      <h2 className="text-xl font-bold mb-1">Pattern Matching</h2>
+      <p className="text-gray-400 text-sm mb-5">Which symbol appears <span className="neon-text">most frequently</span> in the sequence?</p>
+      <div className="flex gap-3 justify-center flex-wrap mb-6">
+        {data.sequence.map((s, i) => (
+          <div key={i} className="seq-item">{s}</div>
+        ))}
+      </div>
+      <div className="flex gap-4 justify-center flex-wrap">
+        {data.options.map((opt) => (
+          <div
+            key={opt}
+            className={`seq-option ${selected === opt ? (opt === data.correct ? 'correct' : 'wrong') : ''}`}
+            onClick={() => handleSelect(opt)}
+          >
+            {opt}
+          </div>
+        ))}
+      </div>
+      <Feedback type={feedback?.type} msg={feedback?.msg} />
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  CHALLENGE 3 – Image / Emoji Matching
+// ═══════════════════════════════════════════════════════════════════════
+const CATEGORIES = {
+  Animals:  ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯'],
+  Vehicles: ['🚗','🚕','🚙','🚌','🚎','🏎','🚓','🚑','🚒','🚐'],
+  Fruits:   ['🍎','🍊','🍋','🍇','🍓','🍑','🍒','🥭','🍍','🥝'],
+  Sports:   ['⚽','🏀','🏈','⚾','🎾','🏐','🏉','🎱','🏓','🏸'],
+};
+
+function Challenge3({ onPass }) {
+  const generate = useCallback(() => {
+    const cats = Object.keys(CATEGORIES);
+    const target = cats[rand(0, cats.length - 1)];
+    const targetItems = shuffle(CATEGORIES[target]).slice(0, rand(3, 4));
+    const others = cats.filter(c => c !== target);
+    const distractors = others.flatMap(c => shuffle(CATEGORIES[c]).slice(0, 1));
+    const grid = shuffle([...targetItems.map(e => ({ emoji: e, isTarget: true })),
+                          ...distractors.slice(0, 9 - targetItems.length).map(e => ({ emoji: e, isTarget: false }))]);
+    return { target, grid, correctCount: targetItems.length };
+  }, []);
+
+  const [data, setData] = useState(generate);
+  const [selected, setSelected] = useState(new Set());
+  const [feedback, setFeedback] = useState(null);
+  const [locked, setLocked] = useState(false);
+
+  const toggle = (i) => {
+    if (locked) return;
+    setSelected(prev => {
+      const next = new Set(prev);
+      next.has(i) ? next.delete(i) : next.add(i);
+      return next;
+    });
+  };
+
+  const verify = () => {
+    if (locked) return;
+    setLocked(true);
+    const correctIds = new Set(data.grid.map((g, i) => g.isTarget ? i : -1).filter(i => i >= 0));
+    const isCorrect = selected.size === correctIds.size && [...selected].every(i => correctIds.has(i));
+    if (isCorrect) {
+      setFeedback({ type: 'success', msg: 'All correct! Well done.' });
+      setTimeout(onPass, 1000);
+    } else {
+      setFeedback({ type: 'error', msg: 'Some selections were wrong. Try again.' });
+      setTimeout(() => {
+        setData(generate());
+        setSelected(new Set());
+        setFeedback(null);
+        setLocked(false);
+      }, 1400);
+    }
+  };
+
+  return (
+    <div className="animate-in">
+      <p className="text-gray-400 text-sm mb-1">Challenge 3 of 5</p>
+      <h2 className="text-xl font-bold mb-1">Image Matching</h2>
+      <p className="text-gray-400 text-sm mb-5">
+        Select all <span className="neon-text">{data.target}</span> from the grid.
+      </p>
+      <div className="grid grid-cols-3 gap-3 mb-5">
+        {data.grid.map((item, i) => (
+          <div
+            key={i}
+            className={`img-tile ${selected.has(i) ? 'selected' : ''}`}
+            onClick={() => toggle(i)}
+          >
+            {item.emoji}
+          </div>
+        ))}
+      </div>
+      <button className="neon-btn solid w-full" onClick={verify} disabled={selected.size === 0 || locked}>
+        Confirm Selection
+      </button>
+      <Feedback type={feedback?.type} msg={feedback?.msg} />
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  CHALLENGE 4 – Precision Slider
+// ═══════════════════════════════════════════════════════════════════════
+function Challenge4({ onPass }) {
+  const [target] = useState(() => rand(20, 80));
+  const [value, setValue] = useState(50);
+  const [feedback, setFeedback] = useState(null);
+  const [locked, setLocked] = useState(false);
+  const tolerance = 3;
+
+  const diff = Math.abs(value - target);
+  const accuracy = Math.max(0, 100 - diff * 10);
+
+  const verify = () => {
+    if (locked) return;
+    setLocked(true);
+    if (diff <= tolerance) {
+      setFeedback({ type: 'success', msg: `Spot on! Value: ${value}` });
+      setTimeout(onPass, 1000);
+    } else {
+      setFeedback({ type: 'error', msg: `Off by ${diff}. Need ±${tolerance}. Try again.` });
+      setTimeout(() => {
+        setValue(50);
+        setFeedback(null);
+        setLocked(false);
+      }, 1400);
+    }
+  };
+
+  const barColor = diff <= tolerance ? '#00f5d4' : diff <= 8 ? '#f0a500' : '#ff4d6d';
+
+  return (
+    <div className="animate-in">
+      <p className="text-gray-400 text-sm mb-1">Challenge 4 of 5</p>
+      <h2 className="text-xl font-bold mb-1">Precision Slider</h2>
+      <p className="text-gray-400 text-sm mb-6">
+        Set the slider to exactly <span className="neon-text font-bold text-lg">{target}</span>
+        <span className="text-gray-500"> (±{tolerance} tolerance)</span>
+      </p>
+
+      <div className="relative mb-2">
+        <input
+          type="range" min="0" max="100"
+          value={value}
+          onChange={e => !locked && setValue(Number(e.target.value))}
+          className="custom-slider w-full"
+          style={{ accentColor: barColor }}
+        />
+      </div>
+
+      <div className="flex justify-between text-xs text-gray-600 mb-4">
+        <span>0</span><span>50</span><span>100</span>
+      </div>
+
+      <div className="flex items-center justify-between mb-5">
+        <div className="text-center">
+          <div className="text-3xl font-bold" style={{ color: barColor }}>{value}</div>
+          <div className="text-xs text-gray-500 mt-1">Current</div>
+        </div>
+        <div className="text-center">
+          <div className="text-sm text-gray-400">Accuracy</div>
+          <div className="w-32 h-2 rounded-full mt-1" style={{ background: 'rgba(255,255,255,0.06)' }}>
+            <div className="h-full rounded-full transition-all duration-200"
+              style={{ width: `${accuracy}%`, background: barColor, boxShadow: `0 0 6px ${barColor}` }} />
+          </div>
+        </div>
+        <div className="text-center">
+          <div className="text-3xl font-bold neon-text">{target}</div>
+          <div className="text-xs text-gray-500 mt-1">Target</div>
+        </div>
+      </div>
+
+      <button className="neon-btn solid w-full" onClick={verify} disabled={locked}>
+        Lock In Value
+      </button>
+      <Feedback type={feedback?.type} msg={feedback?.msg} />
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  CHALLENGE 5 – Memory Challenge
+// ═══════════════════════════════════════════════════════════════════════
+const MEM_ITEMS = ['🔴','🟠','🟡','🟢','🔵','🟣','⚫','⚪','🟤','🔶','🔷','🔸'];
+
+function Challenge5({ onPass }) {
+  const generate = useCallback(() => {
+    const len = rand(4, 5);
+    const seq = Array.from({ length: len }, () => MEM_ITEMS[rand(0, MEM_ITEMS.length - 1)]);
+    const pool = shuffle([...new Set([...seq, ...shuffle(MEM_ITEMS).slice(0, 4)])]).slice(0, 8);
+    return { seq, pool };
+  }, []);
+
+  const [data] = useState(generate);
+  const [phase, setPhase] = useState('show');
+  const [countdown, setCountdown] = useState(3);
+  const [answers, setAnswers] = useState([]);
+  const [feedback, setFeedback] = useState(null);
+  const [locked, setLocked] = useState(false);
+
+  useEffect(() => {
+    if (phase !== 'show') return;
+    const t = setInterval(() => {
+      setCountdown(c => {
+        if (c <= 1) { clearInterval(t); setPhase('hide'); return 0; }
+        return c - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [phase]);
+
+  const toggleAnswer = (item) => {
+    if (locked) return;
+    setAnswers(prev =>
+      prev.includes(item) ? prev.filter(a => a !== item) : [...prev, item]
+    );
+  };
+
+  const verify = () => {
+    if (locked) return;
+    setLocked(true);
+    const correct = data.seq.every(s => answers.includes(s)) && answers.length === [...new Set(data.seq)].length;
+    if (correct) {
+      setFeedback({ type: 'success', msg: 'Perfect memory! All correct.' });
+      setTimeout(onPass, 1000);
+    } else {
+      setFeedback({ type: 'error', msg: 'Not quite right. Watch carefully...' });
+      setTimeout(() => {
+        setAnswers([]);
+        setFeedback(null);
+        setLocked(false);
+        setCountdown(3);
+        setPhase('show');
+      }, 1400);
+    }
+  };
+
+  return (
+    <div className="animate-in">
+      <p className="text-gray-400 text-sm mb-1">Challenge 5 of 5</p>
+      <h2 className="text-xl font-bold mb-1">Memory Challenge</h2>
+
+      {phase === 'show' && (
+        <>
+          <p className="text-gray-400 text-sm mb-5">
+            Memorize the sequence. Hiding in <span className="neon-text font-bold">{countdown}</span>s...
+          </p>
+          <div className="flex gap-3 justify-center flex-wrap mb-4">
+            {data.seq.map((item, i) => (
+              <div key={i} className="mem-tile animate-in" style={{ animationDelay: `${i * 0.08}s`, background: 'rgba(0,245,212,0.06)', border: '1.5px solid rgba(0,245,212,0.25)' }}>
+                {item}
+              </div>
+            ))}
+          </div>
+          <div className="progress-track mt-4">
+            <div className="progress-fill" style={{ width: `${(countdown / 3) * 100}%`, transition: 'width 1s linear' }} />
+          </div>
+        </>
+      )}
+
+      {phase === 'hide' && (
+        <>
+          <p className="text-gray-400 text-sm mb-5">
+            Select the <span className="neon-text">{[...new Set(data.seq)].length} unique items</span> you saw, in any order.
+          </p>
+          <div className="flex gap-3 justify-center flex-wrap mb-5">
+            {data.pool.map((item, i) => (
+              <div
+                key={i}
+                className={`mem-tile ${answers.includes(item) ? 'selected' : ''}`}
+                style={{ background: answers.includes(item) ? 'rgba(0,245,212,0.1)' : 'rgba(255,255,255,0.03)' }}
+                onClick={() => toggleAnswer(item)}
+              >
+                {item}
+              </div>
+            ))}
+          </div>
+          <button className="neon-btn solid w-full" onClick={verify} disabled={answers.length === 0 || locked}>
+            Submit Answer
+          </button>
+          <Feedback type={feedback?.type} msg={feedback?.msg} />
+        </>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  SUCCESS SCREEN
+// ═══════════════════════════════════════════════════════════════════════
+function SuccessScreen() {
+  const [redirecting, setRedirecting] = useState(false);
+  const [count, setCount] = useState(3);
+
+  useEffect(() => {
+    setRedirecting(true);
+    const t = setInterval(() => {
+      setCount(c => {
+        if (c <= 1) { clearInterval(t); return 0; }
+        return c - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  return (
+    <div className="animate-in flex flex-col items-center text-center py-4">
+      <div className="success-ring success-pop mb-6">
+        <span style={{ fontSize: '3rem' }}>✓</span>
+      </div>
+      <h2 className="text-2xl font-bold neon-text mb-2">Verification Complete</h2>
+      <p className="text-gray-400 text-sm mb-6">You've proven you're human. Welcome aboard.</p>
+      <div className="flex gap-2 items-center text-gray-500 text-sm">
+        <div className="w-3 h-3 rounded-full border-2 border-neon" style={{ borderColor: '#00f5d4', animation: 'spin 1s linear infinite', borderTopColor: 'transparent' }} />
+        Redirecting to Home in {count}s...
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  HOME PAGE
+// ═══════════════════════════════════════════════════════════════════════
+function HomePage() {
+  return (
+    <div className="animate-in flex flex-col items-center text-center py-6">
+      <div className="text-6xl mb-4">🏠</div>
+      <h1 className="text-3xl font-bold neon-text mb-3">Welcome Home</h1>
+      <p className="text-gray-400 text-sm max-w-xs">
+        You've successfully passed all verification challenges. You are confirmed human.
+      </p>
+      <div className="mt-8 flex gap-3 flex-wrap justify-center">
+        {['Dashboard', 'Profile', 'Settings'].map(label => (
+          <button key={label} className="neon-btn">{label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  MAIN APP
+// ═══════════════════════════════════════════════════════════════════════
+const CHALLENGES = [Challenge1, Challenge2, Challenge3, Challenge4, Challenge5];
+const TOTAL = CHALLENGES.length;
+
+function App() {
+  const [step, setStep] = useState(0);
+  const [key, setKey] = useState(0);
+
+  const advance = () => setStep(s => s + 1);
+
+  useEffect(() => {
+    if (step === 5) {
+      const t = setTimeout(() => setStep(6), 3500);
+      return () => clearTimeout(t);
+    }
+  }, [step]);
+
+  const CurrentChallenge = step < TOTAL ? CHALLENGES[step] : null;
+
+  return (
+    <div className="min-h-screen w-full flex items-center justify-center p-4">
+      <div style={{
+        position: 'fixed', inset: 0, zIndex: 0,
+        backgroundImage: 'linear-gradient(rgba(0,245,212,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,245,212,0.03) 1px, transparent 1px)',
+        backgroundSize: '40px 40px',
+        pointerEvents: 'none',
+      }} />
+
+      <div className="relative z-10 w-full max-w-md">
+        <div className="text-center mb-6">
+          <div className="inline-flex items-center gap-2 mb-2">
+            <div className="w-2 h-2 rounded-full bg-neon pulse-neon" style={{ background: '#00f5d4' }} />
+            <span className="text-xs text-gray-500 uppercase tracking-widest">Anti-AI Verification</span>
+            <div className="w-2 h-2 rounded-full bg-neon pulse-neon" style={{ background: '#00f5d4' }} />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {step < TOTAL ? 'Human Verification' : step === 5 ? 'Verified' : 'Home'}
+          </h1>
+        </div>
+
+        <div className="glass p-6 relative overflow-hidden scanline">
+          {step < TOTAL && <ProgressBar step={step + 1} total={TOTAL} />}
+
+          {step < TOTAL && (
+            <CurrentChallenge key={`${step}-${key}`} onPass={advance} />
+          )}
+          {step === 5 && <SuccessScreen />}
+          {step === 6 && <HomePage />}
+        </div>
+
+        <p className="text-center text-xs text-gray-700 mt-4">
+          Secured by Interactive CAPTCHA v2.0 · {new Date().getFullYear()}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
